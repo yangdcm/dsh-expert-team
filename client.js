@@ -4154,7 +4154,9 @@ window.__ModuleLoader__.load({
               h('span', { className: 'exp-role' }, esc(basename(ri.workspace) || ri.workspace)))
           }) : h('div', { className: 'exp-empty' }, t('（暂无 run）', '(no runs)')))
         )
-        return h('div', { className: panelCls, style: panelStyle },
+        // macOS Desktop（dsh 0.2.2-rc.1 起）：窗口拖拽区只认 `data-window-drag` 行内的控件。
+        // 本面板 `position:fixed;top:0` 盖在标题栏上，不显式排除的话，点面板里的按钮会变成拖窗口。
+        return h('div', { className: panelCls, style: panelStyle, 'data-window-drag-exclude': '' },
         h('style', null, CSS),
         (docked && !viewMode) ? h('div', { className: 'exp-dock-handle', title: '拖拽调宽', onMouseDown: function (e) { startResize(e, pw) } }) : null,
         h('div', { className: headCls, onMouseDown: function (e) { startDrag(e, docked && !viewMode, pos) } },

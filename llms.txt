@@ -9,8 +9,8 @@
 - 包名：`@yangdcm/dsh-expert-team`（npm 公开包）
 - npm：<https://www.npmjs.com/package/@yangdcm/dsh-expert-team>
 - 仓库：<https://github.com/yangdcm/dsh-expert-team>
-- 宿主：DeepSeek Harness ≥ **0.2.2-rc.1**（`web` profile；开发与验证基线即 0.2.2-rc.1）
-- Node.js：≥ 20
+- 宿主：DeepSeek Harness ≥ **0.2.2-rc.1 <0.3.0-0**（`web` profile；开发与验证基线 0.2.2-rc.5）
+- Node.js：≥ 24.9.0
 - 运行时依赖：**无**（`dependencies: {}`）
 - License：MIT
 - 安装：`dsh plugin --profile web add @yangdcm/dsh-expert-team`，然后**重启一次 `dsh web`**

@@ -3,9 +3,14 @@
 本包遵循[语义化版本](https://semver.org/lang/zh-CN/)。dsh 宿主版本线的对应关系写在
 `package.json` 的 `engines.dsh` 与 `dsh.compatibility` 里，插件市场按它判断"这个插件跟你的宿主兼不兼容"。
 
-## Unreleased
+## 1.7.1
 
-（暂无）
+**主题：对齐 dsh 0.2.2 的三处口径 —— 文档、兼容表、macOS 浮层拖拽；不改工件格式、不改协议。**
+
+- **SKILL 规则 21**：0.2.2 起委派时的 `reasoning_effort` **必须与 `provider` + `model` 同时给**——只给 effort 会在创建子代理前被宿主拒绝（`child LLM reasoning_effort requires both provider and model`）。默认推荐**三个都不给**，吃 preset 里该角色的 `agentOptions.reasoningEffort` 基线，路由继续继承会话、`auto` 的 failover 仍然有效；凑三件套只在"确实要换档"时用，代价是 pin 掉路由。
+- **兼容表**：`engines.dsh` 与 `compatibility.dsh` 补上限 `<0.3.0-0`（0.3 需重新验证后再放开），`dshReleases` 增补 `0.2.2-rc.5: compatible`——本机 rc.5 上 13 个 preset 声明（lead + 12 角色）全部 active，`gate:preset` 158 行零失败。
+- **客户端浮层（macOS Desktop）**：`.exp-panel` 是 `position:fixed;top:0` 的右侧面板，会盖住标题栏；dsh 0.2.2-rc.1 起窗口拖拽区只认 `data-window-drag` 行内的控件，故给面板根节点加 `data-window-drag-exclude`，否则点面板里的按钮会变成拖窗口。
+- **文档**：`llms.txt` 宿主下限与 Node 下限（≥ 24.9.0）同步为真实值。
 
 ## 1.7.0
 
