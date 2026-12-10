@@ -3,6 +3,36 @@
 本包遵循[语义化版本](https://semver.org/lang/zh-CN/)。dsh 宿主版本线的对应关系写在
 `package.json` 的 `engines.dsh` 与 `dsh.compatibility` 里，插件市场按它判断"这个插件跟你的宿主兼不兼容"。
 
+## 1.8.0
+
+**主题：适配 dsh 0.2.3 的 workspace 边界 —— 会话切换目录（含 worktree）后，/team 不再写到旧目录**。
+**本版不改工件格式、不改协议；0.2.2 上行为逐字不变。**
+
+### 为什么
+
+dsh 0.2.3 把 `sandboxPolicy.resolve({session}).workspaceRoot` 的来源从 `session.header.cwd` 改成了
+`workingDirectory.get(session) ?? session.header.cwd`（见 `dsh-sandbox-policy` 的 `sessionWorkspaceRoot`）。
+插件此前按 `header.cwd` 推导目标路径与归属会话：一旦用户进入 worktree / 切换会话 cwd，两者分叉 ⇒
+工件被写到**原项目**，而宿主围栏只允许**当前工作目录** ⇒ 写入被拒（Issue #1 的同类失败，触发条件变了）。
+0.2.2 上宿主仍以 `header.cwd` 为边界，所以那个版本上的行为不变。
+
+### 变更
+
+- 新增 `hostWorkspaceRootFor(ctx, session)`：**问宿主，不猜字段** ——
+  ① `sandboxPolicy.resolve({session}).workspaceRoot`（权威；0.2.2 = header.cwd，0.2.3+ 跟随 workingDirectory）
+  ② 没有 sandboxPolicy ⇒ `workingDirectory.get(session)` ③ 再退 `header.cwd`；任何一步抛错都继续回退，绝不抛。
+- 用它替换 `sessionOwningTarget` / `cwdFromSession` / `/team` 建 run 的 cwd 来源；授权链
+  （`policyResolverForTargets` → `sp.resolve({session})`）不变 —— 它本来就交给宿主解析，现在**选会话**与**授权根**同源。
+- 新增 ⑬ 组单测（`cordis-fs-port.test.mjs`）：宿主 root 优先、目标在旧 header.cwd 下不再当选、
+  回退链（无 sp / resolve 抛错 / 无 workspaceRoot）、授权凭据 = 宿主 root；0.2.2 行为原样。
+- 兼容表增补 `0.2.3-alpha.4: compatible`（实测：17 份 preset 全部挂载、无 `broken`，
+  `/plugins/dsh-expert-team/state` 200、客户端 bundle 正常加载）。
+- 新增变异体 `M177-workspace-root-ignores-host-policy`（忽略宿主 `workspaceRoot` ⇒ ⑬ 组必须变红），变异目录 177 条。
+
+### 兼容性
+
+- `engines.dsh` 不变（`>=0.2.2-rc.1 <0.3.0-0`）；无配置/工件/preset 结构变更。
+
 ## 1.7.1
 
 **主题：对齐 dsh 0.2.2 的三处口径 —— 文档、兼容表、macOS 浮层拖拽；不改工件格式、不改协议。**

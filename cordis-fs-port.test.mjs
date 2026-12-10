@@ -44,7 +44,7 @@ import { cordisFsPort, createArtifactWriter, DEFAULT_SCHEMA_GUARDS } from './lib
 //      ⑩ 里有一条**不可达性断言**（`sessions.get` 调用次数 = 0）如实登记这件事，而不是伪造它。
 import { _live } from './lib/command.js';
 
-const { pathIsUnder, sessionOwningTarget, policyResolverForTargets, candidateSessions, hostHonoredCwdOf } = _live;
+const { pathIsUnder, sessionOwningTarget, policyResolverForTargets, candidateSessions, hostHonoredCwdOf, hostWorkspaceRootFor, cwdFromSession } = _live;
 
 let fail = 0;
 const check = (ok, name, detail) => {
@@ -718,6 +718,46 @@ console.log('\n⑫ `hostHonoredCwdOf`：**宿主实际会读**的那个 cwd —�
     const wsCtx = { get: (k) => (k === 'sessions' ? { list: () => [WS] } : null) };
     check(sessionOwningTarget(wsCtx, '/proj/team/r1/STATE.json') === null, '⚠ 同一 gap 的影响面（已实测）：该会话**永远不当选**（`pathIsUnder` 判 false）⇒ 现状下不会产生"凭据被宿主忽略"的静默失败', 'null');
   }
+}
+
+console.log('\n⑬ 0.2.3 兼容：workspace 根**以宿主沙箱口径为准**（workingDirectory 切换后不脱节）');
+{
+  const A = '/proj-old';
+  const B = '/proj-worktree';
+  const C = '/proj-third';
+  const S = { id: 's23', header: { id: 's23', cwd: A } };
+  const spB = { resolve: ({ session }) => ({ workspaceRoot: session === S ? B : A }) };
+  const spThrows = { resolve: () => { throw new Error('resolve boom'); } };
+  const wdC = { get: () => C };
+  const mkCtx = (opts = {}) => ({
+    get(k) {
+      if (k === 'sessions') return { list: () => [S], get: () => S };
+      if (k === 'sandboxPolicy') return opts.sp === undefined ? spB : opts.sp;
+      if (k === 'workingDirectory') return opts.wd === undefined ? null : opts.wd;
+      return null;
+    },
+  });
+
+  check(hostWorkspaceRootFor(mkCtx({}), S) === B, '宿主 resolve 给出 B ⇒ 采用 B（0.2.3 进入 worktree 后仍与围栏同源）', String(hostWorkspaceRootFor(mkCtx({}), S)));
+  check(sessionOwningTarget(mkCtx({}), B + '/team/r1/STATE.json') === S, '目标在 B（当前工作区）下 ⇒ 会话当选', '');
+  check(sessionOwningTarget(mkCtx({}), A + '/team/r1/STATE.json') === null,
+    '目标在**旧 header.cwd** A 下 ⇒ 不当选（宿主边界已切到 B；0.2.2 上 A===B，行为不变）', '');
+  check(cwdFromSession(mkCtx({}), 's23') === B, 'cwdFromSession 同样返回宿主口径（/team 建 run 与写入不再写到旧目录）', String(cwdFromSession(mkCtx({}), 's23')));
+
+  // 回退链：没有 sp ⇒ workingDirectory；sp 抛错 ⇒ workingDirectory；两者都没有 ⇒ header.cwd（历史行为）。
+  check(hostWorkspaceRootFor(mkCtx({ sp: null, wd: wdC }), S) === C, '无 sandboxPolicy ⇒ 退 workingDirectory.get()', String(hostWorkspaceRootFor(mkCtx({ sp: null, wd: wdC }), S)));
+  check(hostWorkspaceRootFor(mkCtx({ sp: spThrows, wd: wdC }), S) === C, 'resolve 抛错 ⇒ 退 workingDirectory（绝不抛）', String(hostWorkspaceRootFor(mkCtx({ sp: spThrows, wd: wdC }), S)));
+  check(hostWorkspaceRootFor(mkCtx({ sp: null }), S) === A, '两者都没有 ⇒ header.cwd（0.2.2 行为原样）', String(hostWorkspaceRootFor(mkCtx({ sp: null }), S)));
+  check(hostWorkspaceRootFor(mkCtx({ sp: { resolve: () => ({}) } , wd: null }), S) === A, 'resolve 没给 workspaceRoot ⇒ 继续回退到 header.cwd', String(hostWorkspaceRootFor(mkCtx({ sp: { resolve: () => ({}) }, wd: null }), S)));
+  check(hostWorkspaceRootFor(mkCtx({}), null) === undefined, '无会话 ⇒ undefined（不猜）', '');
+  check(hostWorkspaceRootFor(null, S) === A, '无 ctx ⇒ 回退 header.cwd（测试替身/老宿主的历史行为）', String(hostWorkspaceRootFor(null, S)));
+
+  // 授权链：按目标选中的会话 → sp.resolve({session}) ⇒ 凭据的 workspaceRoot 就是宿主的 B。
+  const resolvePolicy = policyResolverForTargets(mkCtx({}), spB, () => {});
+  const pol = await resolvePolicy(B + '/team/r1/STATE.json');
+  check(pol && pol.workspaceRoot === B, 'policyResolverForTargets 交出的凭据 = 宿主 workspaceRoot B', JSON.stringify(pol));
+  const none = await resolvePolicy(A + '/team/r1/STATE.json');
+  check(none === undefined, '目标不在任何宿主工作区下 ⇒ 无凭据（回落部署根，不放宽）', String(none === undefined));
 }
 
 console.log('');

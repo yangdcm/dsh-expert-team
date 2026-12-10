@@ -2306,6 +2306,19 @@
           "replace": "        if (false) return null; // MUTANT: 角色子代理也计入 lead 预算"
         }
       ]
+    },
+    {
+      "id": "M177-workspace-root-ignores-host-policy",
+      "title": "workspace 根忽略宿主 `sandboxPolicy.resolve()` ⇒ 0.2.3 切换目录/worktree 后退回 header.cwd（写入被围栏拒）",
+      "why": "dsh 0.2.3 起 `sandboxPolicy.resolve({session}).workspaceRoot` 的来源从 header.cwd 改为 `workingDirectory.get(session) ?? header.cwd`。插件新增的 `hostWorkspaceRootFor` **问宿主**而不是猜字段；本变异把 sandboxPolicy 分支短路（`const policy = null`）⇒ 退回 header.cwd，`cordis-fs-port.test.mjs` ⑬ 组必须变红：目标在「当前工作区 B」下不再当选、cwdFromSession 退回旧目录、授权凭据的 workspaceRoot 变成 A。**必须仍然绿**：0.2.2 的历史行为（无 sandboxPolicy / resolve 抛错 / 无 workspaceRoot 时的回退链）以及其余授权/围栏断言 —— 它们证明本变异只打中「以宿主口径为准」这一维。",
+      "test": "cordis-fs-port.test.mjs",
+      "edits": [
+        {
+          "file": "lib/command.js",
+          "find": "      const policy = sp.resolve({ session });\n      const root = policy && typeof policy.workspaceRoot === 'string' ? policy.workspaceRoot : '';\n      if (root) return root;",
+          "replace": "      const policy = null; // MUTANT: 忽略宿主 workspaceRoot ⇒ 退回 header.cwd\n      const root = '';\n      if (root) return root;"
+        }
+      ]
     }
   ]
 }
